@@ -1,0 +1,8 @@
+{
+  // Code Runner(▷)가 시스템 python 대신 가상환경(.venv)의 python으로 실행하도록 설정
+  "code-runner.executorMap": {
+    "python": "\"c:\\Users\\Donga\\workspace\\261123_5dongaAI\\261123_day\\.venv\\Scripts\\python.exe\" -u"
+  },
+  // Pylance/실행 버튼도 같은 가상환경을 쓰도록 지정
+  "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe"
+}

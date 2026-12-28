@@ -1,0 +1,500 @@
+Free알람켜기, 5교시휴식 체크 
+★----------------------------------------------------------------------------------------------------------
+순서1] 임베딩, 벡터
+임베딩(Embedding) : 텍스트·이미지·오디오 등 비정형 데이터를 고차원 숫자 배열로 변환
+임베딩 벡터 (Embedding Vector) : 임베딩 모델을 통과해 최종 출력된 밀집 실수 배열
+벡터 (Vector) : 크기와 방향을 갖는 수학적 객체 즉  숫자의 배열 
+
+from langchain_openai import ChatOpenAI
+from langchain_openai import OpenAIEmbeddings
+from dotenv import load_dotenv
+load_dotenv()
+
+model = ChatOpenAI(model="gpt-4o-mini",  temperature=0)
+embeddings = OpenAIEmbeddings(model='text-embedding-3-large')  # 3072 차원
+# embeddings = OpenAIEmbeddings(model='text-embedding-3-small')    # 1536차원
+
+texts = ['coffee 커피', '홍길동', "ice coffee ice cake 아이스크림"]
+vectors = embeddings.embed_documents(texts)
+
+for i, vec in  enumerate(vectors):
+  print(f"텍스트 {i+1}: {texts[i]}")
+  print(f"벡터길이: {len(vec)}")
+  # print(f"벡터확인: {vec}") 
+  print(f"벡터확인: {vec[:5]}")
+  print()
+
+
+참고사이트 청크
+https://chunkviz.up.railway.app/
+
+랭체인 특징
+ ㄴLLM모델의 확장
+ ㄴ검색증강생성 확장
+ ㄴLCEL언어지원  | 연결
+ ㄴ멀티모달 
+ ㄴ랭그래프 연결
+
+검색 증강 생성(Retrieval-Augmented Generation) - FAISS, chromaDB, Pinecone
+ ㄴ핵심내용으로 요약된 보고서 정보 -> 이미지화, 음성화, 파일화, DB화
+ ㄴ여러분의 경우 바이브코딩으로 생성된 문서 -> 요약된 보고서 정보 
+ ㄴ내용에서  특정 키워드 찾아서 요약해줘  
+
+
+순서2 ] 검색 증강 생성(Retrieval-Augmented Generation)의  FAISS 방식  &  LCEL언어특징
+import time
+from langchain_openai import ChatOpenAI
+from langchain_openai import OpenAIEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+
+import os
+from dotenv import load_dotenv
+load_dotenv()
+model = ChatOpenAI(model="gpt-4o-mini", temperature=0.2)
+
+
+path = './data/places.txt'
+if not os.path.exists(path):
+  raise FileNotFoundError(f"{path}파일이 존재하지 않았습니다")
+
+with open(path, 'r', encoding='utf-8') as f:
+  text = f.read()
+
+print(' f.read()내용 확인') #안내문
+print(text)
+print()
+time.sleep(1)
+
+
+# 청크화 RecursiveCharacterTextSplitter(청크)
+splitter=RecursiveCharacterTextSplitter(chunk_size=300, chunk_overlap=50)
+docs = splitter.create_documents([text])
+print('splitter.create_documents([text] 내용확인') #안내문
+print(docs)
+print()
+time.sleep(1)
+
+# embeddings = OpenAIEmbeddings(model='text-embedding-3-large')    # 3072 차원
+embeddings = OpenAIEmbeddings(model='text-embedding-3-small')    # 1536 차원
+vectors = embeddings.embed_documents([doc.page_content for doc in docs])
+# print(vectors)  # 확인후주석처리 하면 좋아요
+print('벡터길이 ', len(vectors))
+print()
+
+# RAG의 FAISS연결
+vectorstore = FAISS.from_documents(
+     documents=docs, 
+    embedding=embeddings
+)
+print("벡터차원 vectorstore.index.d =",vectorstore.index.d)
+
+
+retriever = vectorstore.as_retriever(search_kwargs={"k":3})
+prompt = ChatPromptTemplate.from_messages([
+  ("system", "다음 문서 내용을 근거로만 답변합니다. 문서에 없으면 '문서 근거가 부족합니다'라고 답변합니다."),
+  ("human", "질문: {question}\n\n문서:\n{context}")
+])
+
+question = '경복궁'  # question = input('질문입력>>> ')
+mydocs = retriever.invoke(question)
+context ="\n\n".join(d.page_content  for d in mydocs)
+
+chain = prompt | model | StrOutputParser()
+response = chain.invoke( {'question':question, 'context':context})
+
+print('- ' * 50)
+print(f"답변: {response}")
+print('RAG의 FAISS접근방식 1:03  1:8')
+
+# ~~~pip install faiss-gpu (for CUDA supported GPU) or pip install faiss-cpu (depending on Python version).
+# pip install faiss-cpu
+# pip install faiss-gpu
+
+★----------------------------------------------------------------------------------------------------------
+순서3] pydantic 특징
+Pydantic은 파이썬(Python)의 타입 힌트(Type Hints)를 기반으로 런타임 데이터 유효성 검사, 파싱,
+직렬화를 수행하는 라이브러리입니다 
+FastAPI, LangChain, LangGraph, SQLModel 등 주요 백엔드 및 AI 프레임워크의 핵심 데이터 스키마 계층으로 사용됩니다
+
+ #pydantic 
+import yfinance as yf 
+import pytz
+
+from datetime import datetime
+from langchain_core.tools import tool
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from dotenv import load_dotenv
+load_dotenv()
+model = ChatOpenAI(model="gpt-4o")
+
+
+from pydantic import BaseModel, Field
+
+class StockHistoryInput(BaseModel):   
+    # ticker: str = Field(..., title='주식코드', description='주식 코드 (예: AAPL, TSLA)')  권장
+    # period: str = Field(..., title='기간', description='주식 데이터 조회 기간 (예: 1d, 1mo, 1y)')  권장
+    ticker: str = Field()
+    period: str = Field()
+
+
+@tool(args_schema=StockHistoryInput)
+def get_yf_stock_history(ticker: str, period: str) -> str:
+    """ 주식 종목의 가격 데이터를 조회하는 함수 """
+    stock = yf.Ticker(ticker)  # class Ticker(TickerBase): 클래스
+    history = stock.history(period=period) # history타입 <class 'pandas.DataFrame'>
+    history_md = history.to_markdown()
+    return history_md
+# to_markdown() 함수는 파이썬의 데이터 분석 라이브러리인 Pandas(판다스)에서 제공하는 함수로, 
+# yfinance가 반환한 표 형태의 주식 데이터(DataFrame)를 마크다운(Markdown) 형식의 문자열 표로 변환하는 역할
+
+@tool
+def get_current_time(timezone: str, location: str) -> str:
+    """
+        현재 시간을 YYYY-MM-DD HH:MI:SS 형식으로 반환하는 함수
+       
+        Args:
+            timezone (str): 타임존(예: "Asia/Seoul"). 실제 존재해야 함.
+            location (str): 지역명. 타임존은 모든 지역에 대응하지 않으며, 이후 llm 답변 생성에 사용됨. (함수의 메타데이터 만들어줌)
+    """
+    tz = pytz.timezone(timezone)
+    now = datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
+    return f"{timezone} ({location}) 현재시간 {now}"
+
+
+# 랭체인 @tool포함된 함수 기능처럼 이름으로 접근 가능 
+tools = [get_yf_stock_history, get_current_time]
+tool_dict = {
+    "get_current_time": get_current_time,
+    "get_yf_stock_history": get_yf_stock_history
+}
+
+# 도구를 모델에 연결 바인딩 
+llm_with_tools = model.bind_tools(tools)
+
+# 도구를 사용해 언어 모델 답변 생성
+messages = [
+    SystemMessage("당신은 사용자의 질문에 답변을 하기 위해 tools를 사용할 수 있다."),
+    HumanMessage("테슬라의 최근 5일간 주가 정보는 어떻게 되지?")
+]
+
+response = llm_with_tools.invoke(messages)
+messages.append(response)
+
+
+for tool_call in response.tool_calls:
+    selected_tool = tool_dict.get(tool_call['name'])
+    if selected_tool:
+        tool_msg = selected_tool.invoke(tool_call)
+        messages.append(tool_msg)
+
+
+response = llm_with_tools.invoke(messages)
+print(response)
+print('- ' * 50)
+print()
+print(response.content)
+
+
+# ModuleNotFoundError: No module named 'yfinance' 
+# pip install yfinance
+
+# ModuleNotFoundError: No module named 'pytz'
+# pip install pytz
+
+# ImportError: `Import tabulate` failed.  Use pip or conda to install the tabulate package.
+# pip install tabulate
+
+
+
+★----------------------------------------------------------------------------------------------------------
+순서4] https://www.pinecone.io/  파인콘 가입
+왼쪽메뉴 indexes 선택 Create index
+왼쪽메뉴 API keys 
+
+# .env파일에서  
+PINECONE_API_KEY=pcsk_75v8Ro_BAMxUfCR1BmdPdJ1~~~naTWjAEWigfM8PTP9yq88B4eNHuJT
+PINECONE_INDEX_NAME=donga-class-5
+
+from langchain_openai import OpenAIEmbeddings
+from langchain_community.document_loaders import PyPDFLoader
+from langchain_pinecone import PineconeVectorStore
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from dotenv import load_dotenv
+import os
+
+# 1. 환경 변수 로드 (PINECONE_API_KEY, PINECONE_INDEX_NAME 등)
+load_dotenv()
+pc_index_name = os.getenv("PINECONE_INDEX_NAME", "donga-class-4")
+
+pdf_path = "data/sample.pdf"
+if not os.path.exists(pdf_path):
+    raise FileNotFoundError(f"{pdf_path} 파일이 존재하지 않습니다.")
+
+loader = PyPDFLoader(pdf_path)
+documents = loader.load()
+
+splitter = RecursiveCharacterTextSplitter(chunk_size=100, chunk_overlap=30)
+
+all_texts = []
+for doc in documents:
+    chunks = splitter.split_text(doc.page_content)
+    all_texts.extend(chunks)  
+
+# 2. 임베딩 모델 설정 (Pinecone 인덱스 차원 1024에 맞춤)
+embeddings = OpenAIEmbeddings(model='text-embedding-3-small', dimensions=1024) 
+
+# 3. Pinecone VectorStore 생성
+vectorstore = PineconeVectorStore.from_texts(
+    texts=all_texts,
+    embedding=embeddings,
+    index_name=pc_index_name
+)
+
+# 4. Retriever 설정 및 검색
+retriever_mmr = vectorstore.as_retriever(  
+    search_type="mmr",
+    search_kwargs={"k": 3}
+)
+
+print()
+query = "환불 규정"
+docs_mmr = retriever_mmr.invoke(query)
+for i, doc in enumerate(docs_mmr):
+    print(f"------ Pinecone 결과 {i+1} ------")
+    print(doc.page_content)
+    print()
+
+
+★----------------------------------------------------------------------------------------------------------
+순서5] langGraph이해
+from typing import TypedDict, Literal
+from langgraph.graph import StateGraph, START, END
+
+# ════════════════════════════════════════════════
+# 1. 공유 상태 정의
+# ════════════════════════════════════════════════
+class JumsuState(TypedDict):
+    name:    str   # 응시자 이름
+    score:   int   # 점수 (0~100)
+    status:  str   # "합격" | "불합격"
+    message: str   # 최종 안내 메시지
+
+# ════════════════════════════════════════════════
+# 2. 노드 함수 정의
+#    - 각 노드는 상태만 읽고 dict만 반환
+#    - 라우팅 결정은 하지 않음 (라우터가 담당)
+# ════════════════════════════════════════════════
+def evaluate_score(state: JumsuState) -> dict:
+    """
+    점수 유효성 검사 후 status 필드를 갱신.
+    다음 노드 결정은 score_router가 담당.
+    """
+    name  = state.get("name",  "이름없음")
+    score = state.get("score", 0)
+
+    if not (0 <= score <= 100):
+        raise ValueError(f"유효하지 않은 점수: {score} (0~100 사이여야 합니다)")
+
+    status = "합격" if score >= 70 else "불합격"
+    print(f"[점수 평가] {name}: {score}점 → {status}")
+    return {"status": status}
+
+
+def pass_notice(state: JumsuState) -> dict:
+    """합격 안내 메시지를 생성합니다."""
+    name  = state.get("name",  "이름없음")
+    score = state.get("score", 0)
+
+    notice = f"[합격 안내] 축하합니다! {name}님, {score}점으로 최종 합격하셨습니다. "
+    print(notice)
+    return {"message": notice}
+
+
+def fail_notice(state: JumsuState) -> dict:
+    """불합격 안내 메시지를 생성합니다."""
+    name  = state.get("name",  "이름없음")
+    score = state.get("score", 0)
+
+    notice = (
+        f"[불합격 안내] 아쉽습니다. {name}님, {score}점으로 불합격하셨습니다. "
+        "복습 후 다시 도전해 주세요."
+    )
+    print(notice)
+    return {"message": notice}
+
+
+# ════════════════════════════════════════════════
+# 3. 라우터 함수 (Conditional Edge의 핵심)
+#    - 반환값 문자열이 엣지 맵의 키와 매핑됨
+#    - 노드가 아닌 순수 분기 로직만 담당
+# ════════════════════════════════════════════════
+def score_router(state: JumsuState) -> Literal["pass_notice", "fail_notice"]:
+    """
+    evaluate_score 완료 후 status 값에 따라 다음 노드를 선택.
+    반환값 → add_conditional_edges 의 엣지 맵 키와 매핑됨.
+    """
+    if state["status"] == "합격":
+        return "pass_notice"
+    return "fail_notice"
+
+
+# ── workflow 생성───────────────────────────────
+workflow = StateGraph(JumsuState)
+
+# ── 노드 등록 ──────────────────────────────────
+workflow.add_node("evaluate_score", evaluate_score)
+workflow.add_node("pass_notice",    pass_notice)
+workflow.add_node("fail_notice",    fail_notice)
+
+# ── 엣지 연결 ──────────────────────────────────
+# START → evaluate_score (고정)
+workflow.add_edge(START, "evaluate_score")
+
+# evaluate_score → score_router → pass_notice | fail_notice (조건부)
+workflow.add_conditional_edges(
+    "evaluate_score",          # 소스 노드
+    score_router,              # 라우터 함수 (반환값으로 분기 결정)
+    {                          # 반환값 → 다음 노드 매핑
+        "pass_notice": "pass_notice",
+        "fail_notice": "fail_notice",
+    },
+)
+
+# pass_notice / fail_notice → END (고정)
+workflow.add_edge("pass_notice", END)
+workflow.add_edge("fail_notice", END)
+
+app = workflow.compile() 
+
+
+def make_state(name: str, score: int) -> JumsuState:
+    """초기 상태를 생성합니다."""
+    return JumsuState(name=name, score=score, status="", message="")
+
+
+def run_test(label: str, name: str, score: int) -> None:
+    """테스트 케이스를 실행하고 결과를 출력합니다."""
+    print()
+    print("- " * 50)
+    print(f"{label}  |  응시자: {name}  |  점수: {score}점")
+    result = app.invoke(make_state(name, score))
+
+
+
+#  실행
+if __name__ == "__main__":
+    print("* LangGraph Conditional Edge 기반 점수 평가 *")
+    run_test("[테스트 1 ]",   "박이썬", 85)
+    run_test("[테스트 2 ]",  "고길동", 60)
+    run_test("[테스트 3 ]",  "이영희", 70)   # 정확히 70점 → 합격
+
+
+★----------------------------------------------------------------------------------------------------------
+순서6] 웹연결 이용한 RAG접근
+# ModuleNotFoundError: No module named 'bs4'
+# pip install bs4
+
+from langchain_community.vectorstores import FAISS 
+from langchain_openai import OpenAIEmbeddings
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_core.documents import Document
+import dotenv  
+import requests  
+from bs4 import BeautifulSoup  
+
+dotenv.load_dotenv() 
+url = "https://ko.wikipedia.org/wiki/인공지능"  #가능ok 
+# url = "https://ko.wikipedia.org/wiki/%EC%9D%B8%EA%B3%B5%EC%A7%80%EB%8A%A5"  
+response = requests.get(
+    url,
+    headers={"User-Agent": "Mozilla/5.0 (compatible; MyRAGBot/1.0; +https://example.com/bot)"}
+) 
+
+soup = BeautifulSoup(response.text, "html.parser")  
+raw_text = soup.get_text()  
+# print(raw_text)
+# print('- ' * 50)
+# print()
+
+text_splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)  
+docs = text_splitter.split_documents([Document(page_content=raw_text)])
+embeddings = OpenAIEmbeddings() 
+vectorstore = FAISS.from_documents(docs, embeddings)
+
+print()
+query ='인공지능이란 무엇인가요?'
+results = vectorstore.similarity_search(query, k=3)
+for i, doc in enumerate(results, 1): 
+    print(f"\n--- 결과 {i} ---")
+    print(doc.page_content[:500])  
+
+★----------------------------------------------------------------------------------------------------------
+ㄴ chromaDB 
+ㄴ 데이터베이스 활용 2차플젝에 적용
+ㄴ 양자화
+ㄴjson파일 작성예시
+category_map = {
+    "남성 셔츠": 10000,
+    "남성 티셔츠": 10001,
+    "남성 팬츠": 10002,
+    "남성 재킷": 10003,
+    "남성 코트": 10004,
+    "남성 운동복": 10005,
+    "남성 트레이닝복": 10005,
+    "여성 티셔츠": 20001,
+    "여성 블라우스": 20002,
+    "여성 바지": 20003,
+    "여성 원피스": 20004,
+    "여성 스커트": 20005,
+    "여성 트레이닝복": 20006
+}
+
+colors = ["화이트", "베이지", "블랙", "네이비", "그레이", "레드", "그린", "옐로우"]
+sizes = ["S", "M", "L", "XL"]
+price_range = (20000, 150000)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

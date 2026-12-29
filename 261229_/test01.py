@@ -5,11 +5,15 @@
 class Emp:
     number=2400  #전역변수=멤버변수=속성=property 대문자 기술 권장 NUMBER = 2400
     name='길동'   #전역변수=멤버변수=속성=property 대문자 기술 권장 NAME ='길동'  
-    # @classmethod
-    # def printCount(self) :
+
+    @classmethod
+    def report(self) :
+        print("@classmethod 적용된 함수 ")
+        print('사용자 번호 =', self.number)
+        print('사용자 이름 =', self.name)
 
 
-    @classmethod  #self사용금지, 멤버필드접근X…
+    @classmethod  #self사용금지, 멤버필드접근X
 
     def inputMenu(cls):
         cls.number=input('번호입력>>> ')
@@ -42,19 +46,19 @@ class Emp:
 
 
 
-# ob = Emp()
-# ob.inputMenu()  
-# ob.outputMenu()
-# print()
-
 ob = Emp()
-result = ob.squareCal(5, 78)
-print('사각형 넓이 결과값 =', result)
+ob.inputMenu()  
+ob.outputMenu()
 print()
 
+# ob = Emp()
+# result = ob.squareCal(5, 78)
+# print('사각형 넓이 결과값 =', result)
+# print()
+
 # Emp.printCount()
-# print()
-# ob.outputMenu()
-# print()
+print()
+ob.outputMenu()
+print()
 
 

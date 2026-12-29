@@ -54,3 +54,13 @@ st.video("./images/scuba.mp4")
 st.divider()
 
 # (.venv) ~~~> streamlit run test03.py 
+
+# DQL / 조회: SELECT ~ FROM ~ WHERE (조건에 맞는 데이터 가져오기)
+
+# DML / 조작: INSERT INTO, UPDATE ~ SET, DELETE FROM (행 추가·수정·삭제)
+
+# DDL / 정의: CREATE TABLE, ALTER TABLE, DROP TABLE, TRUNCATE (테이블·객체 구조 생성·변경·삭제)
+
+# DCL / 제어: 권한 부여·회수(GRANT, REVOKE 등)
+
+# TCL / 트랜잭션: BEGIN, COMMIT, ROLLBACK (작업 묶음 반영·취소)

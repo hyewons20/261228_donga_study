@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 from PIL import Image
 
-# (.venv) ~~~> streamlit run test02.py 
+# (.venv) ~~~> python -m streamlit run 261229_/test02.py
 
 st.title('☘️hello 나희동 타이틀☘️')
 st.header('☘️hello 나희동 헤더☘️')
@@ -22,36 +22,36 @@ name = st.text_input("이름을 입력하세요")
 st.write(f"입력된 이름 : {name}")
 
 
-# age = st.number_input("나이를 입력하세요", min_value=0, max_value=100, step=1)
-# st.write(f"입력된 나이: {age}")
+age = st.number_input("나이를 입력하세요", min_value=0, max_value=100, step=1)
+st.write(f"입력된 나이: {age}")
 
-# message = st.text_area("메시지를 입력하세요(ctrl+enter)")
-# st.write(f"입력된 메시지:\n{message}")
-# st.divider()
+message = st.text_area("메시지를 입력하세요(ctrl+enter)")
+st.write(f"입력된 메시지:\n{message}")
+st.divider()
 
-# # file업로드
-# upload_file = st.file_uploader('파일 업로드 하세요')
-# if upload_file is not None:
-#     st.write('업로드된 파일:', upload_file.name) 
-# else:
-#     st.write('')
-
-
-
-# agree = st.checkbox("동의합니다")
-# if agree:
-#     st.write("동의하셨습니다!")
+# file업로드
+upload_file = st.file_uploader('파일 업로드 하세요')
+if upload_file is not None:
+    st.write('업로드된 파일:', upload_file.name) 
+else:
+    st.write('')
 
 
-# selected_option = st.radio("옵션을 선택하세요", ("옵션 1", "옵션 2", "옵션 3"))
-# st.write(f"선택된 옵션: {selected_option}")
 
-# fruit = st.selectbox("과일을 선택하세요", ["사과", "바나나", "오렌지"])
-# st.write(f"선택한 과일: {fruit}")
+agree = st.checkbox("동의합니다")
+if agree:
+    st.write("동의하셨습니다!")
 
 
-# planets = st.multiselect("행성을 선택하세요", ["목성", "화성", "해왕성"])
-# st.write(f"선택한 행성: {planets}")
+selected_option = st.radio("옵션을 선택하세요", ("옵션 1", "옵션 2", "옵션 3"))
+st.write(f"선택된 옵션: {selected_option}")
+
+fruit = st.selectbox("과일을 선택하세요", ["사과", "바나나", "오렌지"])
+st.write(f"선택한 과일: {fruit}")
+
+
+planets = st.multiselect("행성을 선택하세요", ["목성", "화성", "해왕성"])
+st.write(f"선택한 행성: {planets}")
 
 
 # rating = st.select_slider("평가를 선택하세요", ["나쁨", "보통", "좋음", "최고"])
